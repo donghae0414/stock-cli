@@ -43,5 +43,10 @@ filled.
 
 Cancel output contains a new `order_id`, the `base_original_order_id`, and `cancelled_quantity`.
 
+Reserve create and modify output contains `registered_date`, `registered_seq`, and
+`trading_venue`; reserve cancel output contains `registered_date`, `registered_seq`, and
+`cancelled`. None of them prove the reservation was sent or filled; `stock orders reserve list`
+shows Kiwoom's `status_message` after the send time.
+
 Use `stock orders list` after a live order only when the user asks or when it is necessary to answer
 status questions.

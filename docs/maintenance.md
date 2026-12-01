@@ -2,6 +2,9 @@
 
 이 문서는 maintainer용 점검과 배포 메모를 첫 실행용 README와 분리해 둡니다.
 
+새 Kiwoom TR을 추가하거나 바꿀 때는 먼저
+[Kiwoom API 스펙 확인 절차](kiwoom-api-spec-research.md)를 따르세요.
+
 ## 안전한 로컬 점검
 
 배포, PR 생성, release 준비 전에 다음을 실행하세요.

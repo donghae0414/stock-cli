@@ -231,3 +231,153 @@ Successful cancel output:
 
 Summarize returned order ids and trading venue. Do not claim fill status from create output alone;
 use `orders list` or later account/order evidence when needed.
+
+## Reserve Orders (예약주문)
+
+Reserve orders are registered now and sent to the exchange later. `reserve create`, `reserve modify`,
+and `reserve cancel` are live trading commands: apply the confirmation protocol in `SKILL.md`.
+`reserve list` is read-only.
+
+Timing and rules to tell the user when relevant:
+
+- Accepted from 16:00 until 07:30 KST on the next business day (weekends and holidays included).
+  Outside that window Kiwoom rejects the request; the CLI does not check the clock.
+- Sent at 08:00 for NXT and 08:20 for KRX.
+- Registration does not check cash, margin, holdings, or price limits. A successful create only
+  means the reservation was registered.
+- Period reserve orders (`period-remaining`, `period-quantity`) accept only `limit` orders, and the
+  end date can be at most 30 days after the start date. The CLI checks only start date <= end date;
+  Kiwoom enforces the 30-day limit.
+- Only `KRX` and `NXT` are supported. `SOR` is rejected.
+
+### Create
+
+Omit `--trading-venue` by default. The CLI then looks up the stock (Kiwoom `ka10100`) and uses `NXT`
+when the stock supports NXT, otherwise `KRX`. Pass `--trading-venue KRX|NXT` only when the user
+names a venue.
+
+```bash
+stock orders reserve create cash \
+  --side buy \
+  --stock-code 005930 \
+  --order-type limit \
+  --quantity 1 \
+  --price 74100
+```
+
+```bash
+stock orders reserve create credit \
+  --side sell \
+  --stock-code 005930 \
+  --order-type limit \
+  --quantity 3 \
+  --price 6450 \
+  --loan-date 20261120
+```
+
+| Option | Values | Purpose |
+| --- | --- | --- |
+| `--side` | `buy`, `sell` | Required. |
+| `--stock-code` | six digits | Required. |
+| `--order-type` | `limit`, `market`, `conditional-limit` | Required. Period reserve types allow only `limit`. |
+| `--quantity` | positive integer | Required. |
+| `--price` | positive integer | Required for `limit` and `conditional-limit`; rejected for `market`. Per-share price. |
+| `--trading-venue` | `KRX`, `NXT` | Omit by default (automatic choice). |
+| `--reserve-type` | `single`, `period-remaining`, `period-quantity` | Defaults to `single`. |
+| `--start-date`, `--end-date` | `YYYYMMDD` | Required for period types; rejected for `single`. |
+| `--credit-type` (credit) | buy: `margin-buy`, `short-repay`; sell: `margin-repay`, `loan-repay` | Defaults to `margin-buy` for buy and `margin-repay` for sell. |
+| `--loan-date` (credit) | `YYYYMMDD` | Required for `short-repay`, `margin-repay`, `loan-repay`; rejected for `margin-buy`. Find loan dates with `stock accounts list --credit-detail`. |
+
+Output:
+
+```json
+{
+  "registered_date": "20261202",
+  "registered_seq": "0034936",
+  "trading_venue": "NXT"
+}
+```
+
+After a confirmed create, tell the user the reservation is registered but not yet sent, and suggest
+checking `stock orders reserve list` after the send time (08:00 NXT / 08:20 KRX); `status_message`
+shows Kiwoom's processing result.
+
+### List
+
+```bash
+stock orders reserve list
+stock orders reserve list --status pending
+stock orders reserve list --trading-venue NXT
+```
+
+The list uses the order send date basis and has no date option; Kiwoom decides which send dates it
+returns. Without `--trading-venue` it queries KRX and NXT and merges the rows. `--status all`
+(default) includes cancelled reservations; `pending` shows unprocessed ones only.
+
+Each row has `registered_date`, `registered_seq`, `reserve_registered_date`, `order_date`,
+`reserve_type`, `side`, `order_type`, `funding_type`, `credit_type`, `loan_date`, `stock_code`,
+`stock_name`, `ordered_quantity`, `ordered_price`, `order_quantity`, `order_price`,
+`filled_quantity`, `start_date`, `end_date`, `trading_venue`, and `status_message` (Kiwoom text such
+as `미처리` or `취소`).
+
+### Modify and Cancel
+
+Build modify and cancel commands from a `reserve list` row; the field names match the flags. Never
+guess these values.
+
+| Flag | List field |
+| --- | --- |
+| `--registered-date` | `registered_date` |
+| `--seq` | `registered_seq` (copy as-is, keep leading zeros) |
+| `--order-date` | `order_date` |
+| `--reserve-type` | `reserve_type` |
+| `--order-type` | `order_type` |
+| `--stock-code` | `stock_code` |
+| `--trading-venue` | `trading_venue` |
+| `--start-date` | `start_date` |
+
+```bash
+stock orders reserve modify price \
+  --registered-date 20261202 --seq 0034936 \
+  --order-type limit --stock-code 100090 --reserve-type single --trading-venue KRX \
+  --price 12500
+```
+
+```bash
+stock orders reserve modify end-date \
+  --registered-date 20261202 --seq 0000094 \
+  --stock-code 000320 --reserve-type period-remaining --trading-venue NXT \
+  --start-date 20261202 --end-date 20261224
+```
+
+```bash
+stock orders reserve cancel \
+  --order-date 20261202 --registered-date 20261202 --seq 0034936 --reserve-type single
+```
+
+`modify price` rejects `market` reservations. `modify end-date` works only for period reservations;
+the start date cannot change. Modify output matches create output. Cancel output:
+
+```json
+{
+  "registered_date": "20261202",
+  "registered_seq": "0034936",
+  "cancelled": true
+}
+```
+
+### Reserve Risk Summary
+
+For reserve create:
+
+- Reserve order (예약주문), registered now and sent later; not checked for cash or price limits
+- Side, funding type (cash or credit) and credit type with loan date when credit
+- Stock code and known name
+- Order type, quantity, and per-share price behavior
+- Reserve type, and start/end dates for period reservations
+- Trading venue: automatic (NXT when supported, else KRX) or the user's explicit choice
+
+For reserve modify or cancel:
+
+- Registered date and seq, stock code and known name, reserve type, trading venue
+- The change: new price, new end date, or cancellation

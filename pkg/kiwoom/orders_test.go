@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func newCachedOrderTestClient(t *testing.T, serverURL string) *Client {
+func newCachedOrderTestClient(t *testing.T, serverURL string, opts ...ClientOption) *Client {
 	t.Helper()
 
 	home := t.TempDir()
@@ -27,11 +27,11 @@ func newCachedOrderTestClient(t *testing.T, serverURL string) *Client {
 		ExpiresDT: "20260611120000",
 	})
 
-	return NewClient("app", "secret",
+	return NewClient("app", "secret", append([]ClientOption{
 		WithHost(serverURL),
 		WithTokenCachePath(cachePath),
 		WithNow(func() time.Time { return mustTime(t, "20260611100000") }),
-	)
+	}, opts...)...)
 }
 
 func TestCashBuyOrderSendsRequest(t *testing.T) {

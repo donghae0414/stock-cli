@@ -22,6 +22,7 @@ var ordersCmd = cli.Command{
 		&ordersCreateCmd,
 		&ordersCancelCmd,
 		&ordersListCmd,
+		&ordersReserveCmd,
 	},
 }
 

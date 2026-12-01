@@ -406,6 +406,12 @@ belong in the workflow or human process that calls this CLI.
 | `stock orders create credit` | Submit a credit buy or sell order. |
 | `stock orders cancel cash` | Cancel a cash order. |
 | `stock orders cancel credit` | Cancel a credit order. |
+| `stock orders reserve create cash` | Register a cash reserve (예약) buy or sell order. |
+| `stock orders reserve create credit` | Register a credit/loan reserve buy or sell order. |
+| `stock orders reserve list` | Return reserve orders for one order send date (KRX and NXT merged). |
+| `stock orders reserve modify price` | Change the price of a reserve order. |
+| `stock orders reserve modify end-date` | Change the end date of a period reserve order. |
+| `stock orders reserve cancel` | Cancel a reserve order. |
 
 #### Options
 
@@ -500,6 +506,36 @@ Cancel order:
   "order_id": "0000141",
   "base_original_order_id": "0000140",
   "cancelled_quantity": 1
+}
+```
+
+#### Reserve orders
+
+Reserve orders are accepted from 16:00 to 07:30 KST on the next business day
+and sent at 08:00 (NXT) or 08:20 (KRX). Kiwoom does not check balance, margin,
+or price limits at registration, so a successful `reserve create` only means
+the reservation was registered; check `stock orders reserve list` after the
+send time. Reserve commands support only `KRX` and `NXT`.
+
+```sh
+stock orders reserve create cash --side buy --stock-code 005930 --order-type limit --quantity 1 --price 74100
+stock orders reserve create credit --side sell --stock-code 005930 --order-type limit --quantity 3 --price 6450 --loan-date 20261120 \
+  --reserve-type period-remaining --start-date 20261203 --end-date 20261219
+stock orders reserve list --status pending
+stock orders reserve modify price --registered-date 20261202 --seq 0034936 --order-type limit --stock-code 100090 --reserve-type single --trading-venue KRX --price 12500
+stock orders reserve cancel --order-date 20261202 --registered-date 20261202 --seq 0034936 --reserve-type single
+```
+
+When `--trading-venue` is omitted, `reserve create` looks up the stock with
+Kiwoom `ka10100` and uses `NXT` when the stock supports it, otherwise `KRX`.
+
+Reserve create/modify output:
+
+```json
+{
+  "registered_date": "20261202",
+  "registered_seq": "0034936",
+  "trading_venue": "KRX"
 }
 ```
 

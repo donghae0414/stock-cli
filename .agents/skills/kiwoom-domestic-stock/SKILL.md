@@ -2,9 +2,10 @@
 name: kiwoom-domestic-stock
 description: >
   Operate the stock CLI for Kiwoom domestic Korean equities: resolve stock names and codes, inspect
-  holdings or open orders, query charts, check tick sizes, and prepare or execute cash/credit orders.
+  holdings or open orders, query charts, check tick sizes, and prepare or execute cash/credit orders
+  and reserve (예약) orders.
   키움증권 stock CLI로 국내 주식 종목코드 조회, 보유종목, 미체결, 차트, 호가 단위와
-  현금/신용 주문 업무를 처리합니다. Use this skill when the user explicitly mentions stock-cli,
+  현금/신용 주문, 예약주문 업무를 처리합니다. Use this skill when the user explicitly mentions stock-cli,
   stock command, Kiwoom, 키움, or 키움증권, or clearly asks to operate a Korean domestic-equity
   account/trading workflow. Do not use it for generic shopping orders or cancellations, general
   investing discussion, overseas/US stocks, crypto, or stock-cli repository development unless the
@@ -45,7 +46,7 @@ print, summarize, save, or commit their values. Use `stock config show` only for
 evidence. `stock market tick` is local-only and does not load credentials.
 
 Private commands include `accounts list`, `codes lookup`, `orders list`, `orders create`,
-`orders cancel`, and `chart` commands. `market tick` is local-only and does not use credentials.
+`orders cancel`, `orders reserve ...`, and `chart` commands. `market tick` is local-only and does not use credentials.
 
 ## Safety Rule - Live Trading Commands
 
@@ -66,6 +67,11 @@ Live trading commands:
 - `stock orders create credit`
 - `stock orders cancel cash`
 - `stock orders cancel credit`
+- `stock orders reserve create cash`
+- `stock orders reserve create credit`
+- `stock orders reserve modify price`
+- `stock orders reserve modify end-date`
+- `stock orders reserve cancel`
 
 Mandatory confirmation protocol:
 
@@ -77,6 +83,7 @@ Mandatory confirmation protocol:
    - For cancel: funding type, stock code and known name, original order ID, requested cancel
      quantity or all remaining, and trading venue. Include the original order side and remaining
      quantity only when known from open-order evidence; do not invent them.
+   - For reserve create, modify, or cancel: use the reserve risk summary in `references/orders.md`.
 4. Ask the user to type exactly one word: `CONFIRM` (case-insensitive) or `확인`.
 5. Execute the command only after the latest user message is a single token equal to `CONFIRM`
    ignoring ASCII case, or exactly `확인`.
@@ -93,7 +100,8 @@ Important boundaries:
   fields before showing the final command.
 - Do not claim the binary itself enforces confirmation; this skill enforces the rule for agents that
   load and follow it.
-- Use read-only commands such as `accounts list`, `orders list`, `chart`, and `market tick` without
+- Use read-only commands such as `accounts list`, `orders list`, `orders reserve list`, `chart`, and
+  `market tick` without
   the live-trading confirmation gate, while still protecting credentials and tokens.
 
 ## Command References
@@ -105,7 +113,7 @@ Load only the reference needed for the user's task:
 | Install with npm, configure credentials, verify token/cache policy | `references/setup.md` |
 | Resolve a Korean stock name to a six-digit code and handle candidates | `references/codes.md` |
 | Holdings, available quantity, cash/credit detail | `references/accounts.md` |
-| Open order list, buy, sell, cancel, cash vs credit order fields | `references/orders.md` |
+| Open order list, buy, sell, cancel, cash vs credit order fields, reserve (예약) orders | `references/orders.md` |
 | Day/week/minute Kiwoom chart queries | `references/charts.md` |
 | Local Korean stock tick-size helper | `references/market.md` |
 | JSON handling, privacy, and sanitized evidence | `references/output.md` |

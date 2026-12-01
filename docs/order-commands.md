@@ -10,6 +10,9 @@ cash`, `stock orders cancel credit`은 live Kiwoom 주문 요청을 즉시 제�
 check, 가격제한 check는 이 CLI primitive가 아니라 이 CLI를 호출하는 Skill 또는
 workflow의 책임입니다.
 
+예약주문(`stock orders reserve ...`)은 아래 [예약주문 명령](#예약주문-명령) 절을
+참고하세요.
+
 ## 명령
 
 ```sh
@@ -412,6 +415,155 @@ Raw `io_tp_nm`, raw `stex_tp`, 그 외 raw Kiwoom 응답 필드는 의도적으�
   }
 ]
 ```
+
+## 예약주문 명령
+
+`stock orders reserve`는 Kiwoom 국내주식 예약주문 TR을 호출합니다. create, modify, cancel은 live
+예약주문을 즉시 등록/정정/취소합니다. 스펙은 Kiwoom API 가이드와 읽기 전용 실측으로
+확인했습니다([확인 절차](kiwoom-api-spec-research.md)).
+
+- 접수 가능 시간: 16:00 ~ 익영업일 07:30(주말·공휴일 접수 가능). 전송: NXT 08:00, KRX 08:20.
+- 접수 시점에는 잔고·증거금·호가를 검증하지 않는 가주문입니다. 실제 접수·거부는 전송
+  시각 이후 `reserve list`의 `status_message`로 확인합니다.
+- 거래소는 `KRX`, `NXT`만 지원합니다. `SOR`은 validation error입니다.
+- 기간예약은 지정가만 가능하고 종료일은 시작일 기준 최대 30일입니다. CLI는 시작일 ≤ 종료일만
+  검사하고 30일 제한, 과거 날짜, 접수 시간은 Kiwoom 판정에 맡깁니다.
+- 일자별 예약 조회 `kt03317`은 주문전송일 기준 `kt03318`과 조회 축이 같아 구현하지 않았습니다.
+
+### `stock orders reserve create cash|credit`
+
+`cash`는 `kt03311`(매수)/`kt03312`(매도), `credit`은 `kt03315`(매수)/`kt03316`(매도)을
+호출합니다.
+
+| 옵션 | 값 | 목적 |
+| --- | --- | --- |
+| `--side` | `buy`, `sell` | 필수. |
+| `--stock-code` | 6자리 숫자 | 필수. |
+| `--order-type` | `limit`, `market`, `conditional-limit` | 필수. `trde_tp` `00`/`03`/`05`. |
+| `--quantity` | 양의 정수 | 필수. 문자열로 보존합니다. |
+| `--price` | 양의 정수 | `limit`/`conditional-limit`에서 필수, `market`에서 거부. |
+| `--trading-venue` | `KRX`, `NXT` | 생략하면 `ka10100`의 `nxtEnable == "Y"`일 때 `NXT`, 아니면 `KRX`. 조회가 실패하면 주문하지 않고 오류로 종료합니다. |
+| `--reserve-type` | `single`, `period-remaining`, `period-quantity` | 기본값 `single`. `rsrv_ord_tp` `1`/`2`/`3`(일반/기간예약 잔량/기간예약 지정수량). |
+| `--start-date`, `--end-date` | `YYYYMMDD` | `period-*`에서 필수, `single`에서 거부. `period-*`는 `limit`만 허용. |
+| `--credit-type` (`credit`만) | 매수 `margin-buy`(03), `short-repay`(77) / 매도 `margin-repay`(33), `loan-repay`(88) | 기본값: 매수 `margin-buy`, 매도 `margin-repay`. side와 맞지 않으면 거부. |
+| `--loan-date` (`credit`만) | `YYYYMMDD` | `short-repay`, `margin-repay`, `loan-repay`에서 필수, `margin-buy`에서 거부. |
+
+기간예약 신용 매도 요청 body(`kt03316`):
+
+```json
+{
+  "rsrv_ord_tp": "2",
+  "trde_tp": "00",
+  "crd_deal_tp": "33",
+  "crd_loan_dt": "20261120",
+  "stk_cd": "005930",
+  "ord_qty": "3",
+  "ord_uv": "6450",
+  "strt_dt": "20261203",
+  "end_dt": "20261219",
+  "dmst_stex_tp": "NXT"
+}
+```
+
+현금 예약 요청 body(`kt03311`/`kt03312`)는 `crd_deal_tp`, `crd_loan_dt`가 없고 나머지는
+같습니다. 빈 값은 `""`로 보냅니다.
+
+성공 출력:
+
+```json
+{
+  "registered_date": "20261202",
+  "registered_seq": "0034936",
+  "trading_venue": "KRX"
+}
+```
+
+### `stock orders reserve list`
+
+`kt03318`을 주문전송일 기준(`base_dt_tp: "0"`), 전체 예약구분(`rsrv_ord_tp: "0"`)으로
+호출합니다. 주문전송일 기준에서는 Kiwoom이 `base_dt`를 받지 않으므로(`1517: 기준일 구분이
+주문전송일(0)인 경우 기준일자는 입력할 수 없습니다.`) 날짜 옵션이 없고 `base_dt: ""`를 보냅니다.
+가이드 예시(`base_dt_tp: "0"`과 `base_dt` 동시 지정)는 실제 서버에서 거부됩니다.
+
+| 옵션 | 값 | 목적 |
+| --- | --- | --- |
+| `--status` | `all`, `pending` | 기본값 `all`. `qry_tp` `0`/`1`. `all`은 취소된 예약도 포함합니다. |
+| `--trading-venue` | `KRX`, `NXT` | 생략하면 KRX, NXT 순서로 각각 조회해 합칩니다. |
+
+Kiwoom은 거래소 없이 전체를 조회할 수 없습니다(`1511 필수입력 파라미터=dmst_stex_tp`). 결과가
+없으면 `return_code=20`,
+`571396:예약주문내역이 없습니다.`를 반환하는데, CLI는 이를 빈 목록으로 처리합니다.
+
+출력은 bare JSON array입니다. 필드명은 modify/cancel 플래그와 1:1로 맞춰 그대로 옮겨 쓸 수
+있습니다.
+
+| 필드 | Source | Notes |
+| --- | --- | --- |
+| `registered_date` | `rgst_dt` | `--registered-date` |
+| `registered_seq` | `rgst_seq` | `--seq`. 문자열 보존. |
+| `reserve_registered_date` | `rsrv_rgst_dt` | 예약 신청일. |
+| `order_date` | `ord_dt` | 주문전송일. cancel의 `--order-date`. |
+| `reserve_type` | `rsrv_ord_tp` | `single`/`period-remaining`/`period-quantity`, 그 외 `UNKNOWN_<raw>`. |
+| `side` | `slby_tp` | `1` → `sell`, `2` → `buy`, 그 외 `UNKNOWN_<raw>`. |
+| `order_type` | `trde_tp` | `limit`/`market`/`conditional-limit`, 그 외 `UNKNOWN_<raw>`. |
+| `funding_type` | `crd_deal_tp` | `00`이면 `cash`, 그 외 `credit`. |
+| `credit_type` | `crd_deal_tp` | `margin-buy`/`short-repay`/`margin-repay`/`loan-repay`, 현금은 `""`, 그 외 `UNKNOWN_<raw>`. |
+| `loan_date` | `crd_loan_dt` | |
+| `stock_code` | `stk_cd` | `A` 접두어 제거. |
+| `stock_name` | `stk_nm` | |
+| `ordered_quantity`, `ordered_price` | `orig_ord_qty`, `orig_ord_uv` | 최초 주문 값. 0-padding 제거 후 정수. |
+| `order_quantity`, `order_price` | `ord_qty`, `ord_uv` | 실주문 값. 정수. |
+| `filled_quantity` | `accm_cntr_qty` | 누적 체결량. 정수. |
+| `start_date`, `end_date` | `strt_dt`, `end_dt` | |
+| `trading_venue` | `dmst_stex_tp` | 비어 있으면 조회한 거래소. |
+| `status_message` | `proc_cntn` | Kiwoom 원문(`미처리`, `취소`, `장내매수주문이 완료되었습니다.` 등). enum으로 바꾸지 않습니다. |
+
+### `stock orders reserve modify price|end-date`
+
+`price`는 `kt03320`, `end-date`는 `kt03321`을 호출합니다. 원예약주문 값을 모두 명시
+플래그로 받습니다(조회로 보완하지 않음).
+
+| 옵션 | `price` | `end-date` |
+| --- | --- | --- |
+| `--registered-date`, `--seq` | 필수 | 필수 |
+| `--order-type` | 필수, `limit`/`conditional-limit`(시장가 예약은 단가 정정 불가) | 없음(`trde_tp: "00"` 고정) |
+| `--stock-code` | 필수 | 필수 |
+| `--reserve-type` | 필수 | 필수, `period-remaining`/`period-quantity`만 |
+| `--trading-venue` | 필수, `KRX`/`NXT` | 필수, `KRX`/`NXT` |
+| `--price` | 필수, 새 단가 | 없음 |
+| `--start-date`, `--end-date` | 없음 | 필수. 시작일은 원주문 값(정정 불가), 종료일은 새 값 |
+
+성공 출력은 create와 같은 `registered_date`, `registered_seq`, `trading_venue`입니다.
+
+### `stock orders reserve cancel`
+
+`kt03313`을 호출합니다. `--order-date`, `--registered-date`, `--seq`, `--reserve-type`이
+모두 필수입니다. Kiwoom 응답에는 식별자가 없으므로 입력값으로 출력합니다.
+
+```json
+{
+  "registered_date": "20261202",
+  "registered_seq": "0034936",
+  "cancelled": true
+}
+```
+
+### 호출 한도
+
+예약 명령은 한 프로세스 안의 모든 Kiwoom 호출(token 발급 포함) 사이에 최소 1초를 둡니다.
+가이드의 TR별 한도는 주문 TR 초당 5회, `kt03318` 초당 1회이고, 오류코드상 그룹(`1702`)·전체
+(`1701`) 한도도 있지만 값은 공개되어 있지 않아 가장 엄격한 값을 씁니다. 조회 TR(`kt03318`,
+`ka10100`)은 `return_msg` 또는 HTTP 429에서 `1700`/`1701`/`1702`를 보면 1초 뒤 한 번만
+재시도합니다. 주문 TR은 중복 주문을 막기 위해 재시도하지 않습니다.
+
+### 미확인 사항
+
+- 날짜 없는 주문전송일 기준 조회가 어떤 전송일 범위를 반환하는지. 2026-12-02 실측에서는 그날 전송
+  예정(`order_date` 20261202)인 예약만 나왔습니다.
+- 기간예약이 기간 내 매일 조회되는지.
+- `rgst_seq`를 0-padding 없이 보내도 되는지. CLI는 입력한 문자열을 그대로 보냅니다. `reserve list`의
+  `registered_seq` 값을 그대로 쓰세요.
+- 유량 초과 오류(`1700`/`1701`/`1702`)의 실제 응답 형식.
 
 ## 검증 체크리스트
 

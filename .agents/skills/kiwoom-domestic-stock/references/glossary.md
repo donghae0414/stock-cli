@@ -28,6 +28,15 @@ Use this glossary when translating command output or explaining CLI fields.
 | quantity | 수량 | Whole-share quantity. |
 | trading venue | 거래소 경로 | `SOR`, `KRX`, or `NXT`. |
 | tick size | 호가 단위 | `stock market tick`. |
+| reserve order | 예약주문 | `stock orders reserve ...`; registered now, sent at 08:00 NXT / 08:20 KRX. |
+| single reserve | 일반 예약 | `--reserve-type single`. |
+| period reserve (remaining) | 기간예약(잔량) | `--reserve-type period-remaining`. |
+| period reserve (fixed quantity) | 기간예약(지정수량) | `--reserve-type period-quantity`. |
+| conditional limit | 조건부지정가 | `--order-type conditional-limit` (reserve orders). |
+| registered date / seq | 등록일자 / 등록순번 | JSON `registered_date` / `registered_seq`; identify a reservation. |
+| order send date | 주문전송일 | JSON `order_date`. |
+| margin buy / margin repay | 자기융자매수 / 자기융자상환 | Reserve `--credit-type margin-buy` / `margin-repay`. |
+| short repay / loan repay | 대주상환 / 대출매도상환 | Reserve `--credit-type short-repay` / `loan-repay`. |
 | lower price | 아래 유효 호가 | JSON field `lower_price`. |
 | upper price | 위 유효 호가 | JSON field `upper_price`. |
 | valid tick | 유효 호가 여부 | JSON field `is_valid_tick`. |

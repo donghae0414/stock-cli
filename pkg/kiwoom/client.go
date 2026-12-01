@@ -35,12 +35,15 @@ type HTTPDoer interface {
 }
 
 type Client struct {
-	host           string
-	appKey         string
-	secretKey      string
-	tokenCachePath string
-	httpClient     HTTPDoer
-	now            func() time.Time
+	host               string
+	appKey             string
+	secretKey          string
+	tokenCachePath     string
+	httpClient         HTTPDoer
+	now                func() time.Time
+	sleep              func(context.Context, time.Duration) error
+	minRequestInterval time.Duration
+	lastRequestAt      time.Time
 }
 
 type ClientOption func(*Client)
@@ -52,6 +55,7 @@ func NewClient(appKey, secretKey string, opts ...ClientOption) *Client {
 		secretKey:  strings.TrimSpace(secretKey),
 		httpClient: &http.Client{Timeout: 30 * time.Second},
 		now:        time.Now,
+		sleep:      sleepContext,
 	}
 	for _, opt := range opts {
 		opt(c)
@@ -222,6 +226,9 @@ func (c *Client) postJSONWithContinuation(ctx context.Context, endpoint string, 
 		req.Header.Set(key, value)
 	}
 
+	if err := c.pace(ctx); err != nil {
+		return continuationResponse{}, err
+	}
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		return continuationResponse{}, fmt.Errorf("Kiwoom request failed: %w", err)
@@ -233,7 +240,7 @@ func (c *Client) postJSONWithContinuation(ctx context.Context, endpoint string, 
 		return continuationResponse{}, fmt.Errorf("failed to read Kiwoom response: %w", err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return continuationResponse{}, fmt.Errorf("Kiwoom request failed with HTTP %d: %s", resp.StatusCode, safeResponseSummary(data))
+		return continuationResponse{}, &httpStatusError{status: resp.StatusCode, summary: safeResponseSummary(data)}
 	}
 	if err := json.Unmarshal(data, out); err != nil {
 		return continuationResponse{}, fmt.Errorf("failed to decode Kiwoom response: %w", err)
@@ -281,6 +288,9 @@ func (c *Client) issueToken(ctx context.Context) (tokenCache, error) {
 	}
 	req.Header.Set("Content-Type", "application/json;charset=UTF-8")
 
+	if err := c.pace(ctx); err != nil {
+		return tokenCache{}, err
+	}
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		return tokenCache{}, fmt.Errorf("Kiwoom token request failed: %w", err)
@@ -428,8 +438,27 @@ func safeResponseSummary(data []byte) string {
 	return "response body redacted"
 }
 
+type returnCodeError struct {
+	operation string
+	code      int
+	returnMsg string
+}
+
+func (e *returnCodeError) Error() string {
+	return fmt.Sprintf("Kiwoom %s failed return_code=%d return_msg=%q", e.operation, e.code, e.returnMsg)
+}
+
 func kiwoomReturnCodeError(operation string, code int, returnMsg string) error {
-	return fmt.Errorf("Kiwoom %s failed return_code=%d return_msg=%q", operation, code, returnMsg)
+	return &returnCodeError{operation: operation, code: code, returnMsg: returnMsg}
+}
+
+type httpStatusError struct {
+	status  int
+	summary string
+}
+
+func (e *httpStatusError) Error() string {
+	return fmt.Sprintf("Kiwoom request failed with HTTP %d: %s", e.status, e.summary)
 }
 
 func safeReturnCode(raw json.RawMessage) string {

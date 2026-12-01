@@ -5,6 +5,7 @@ import "context"
 const (
 	stockInfoEndpoint = "/api/dostk/stkinfo"
 	stockInfoAPIID    = "ka10099"
+	stockDetailAPIID  = "ka10100"
 	maxStockInfoPages = 100
 )
 
@@ -18,6 +19,36 @@ type StockInfoResponse struct {
 	Rows       []StockInfoRow `json:"list"`
 	ReturnCode int            `json:"return_code"`
 	ReturnMsg  string         `json:"return_msg"`
+}
+
+type StockDetailRequest struct {
+	StockCode string `json:"stk_cd"`
+}
+
+type StockDetailResponse struct {
+	Code       string `json:"code"`
+	Name       string `json:"name"`
+	NXTEnable  string `json:"nxtEnable"`
+	ReturnCode int    `json:"return_code"`
+	ReturnMsg  string `json:"return_msg"`
+}
+
+func (c *Client) StockDetail(ctx context.Context, stockCode string) (StockDetailResponse, error) {
+	var response StockDetailResponse
+	err := c.retryOnRateLimit(ctx, func() error {
+		response = StockDetailResponse{}
+		if err := c.PostJSON(ctx, stockInfoEndpoint, StockDetailRequest{StockCode: stockCode}, firstContinuationRequest().headers(stockDetailAPIID), &response); err != nil {
+			return err
+		}
+		if response.ReturnCode != 0 {
+			return kiwoomReturnCodeError("stock detail request", response.ReturnCode, response.ReturnMsg)
+		}
+		return nil
+	})
+	if err != nil {
+		return StockDetailResponse{}, err
+	}
+	return response, nil
 }
 
 type StockInfoRow struct {
