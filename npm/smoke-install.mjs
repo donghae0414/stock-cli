@@ -32,6 +32,9 @@ const npmEnv = {
   ...process.env,
   npm_config_cache: npmCache
 };
+// `npm run` exports user config such as allow-scripts as npm_config_* variables; npm 11 rejects
+// allow-scripts in this project-less install (EALLOWSCRIPTS), and --ignore-scripts makes it moot.
+delete npmEnv.npm_config_allow_scripts;
 
 let tarball;
 let tmp;
