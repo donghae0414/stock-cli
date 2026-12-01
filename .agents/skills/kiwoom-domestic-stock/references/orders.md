@@ -1,8 +1,9 @@
 # Orders
 
-Use order commands to list, create, or cancel Kiwoom stock orders.
+Use order commands to list, create, or cancel Kiwoom stock orders, and to register, list, modify, or
+cancel reserve orders ([Reserve Orders](#reserve-orders-예약주문)).
 
-`orders create` and `orders cancel` are live trading commands. They submit Kiwoom requests
+`orders create`, `orders cancel`, and `orders reserve create|modify|cancel` are live trading commands. They submit Kiwoom requests
 immediately, so the confirmation protocol in `SKILL.md` is mandatory.
 
 The confirmation gate is enforced by the agent workflow, not by the `stock` binary. Do not tell the

@@ -47,8 +47,9 @@ Required Kiwoom permissions depend on the command:
 | 계좌/잔고 조회 | `accounts list` |
 | 종목정보 조회 | `codes lookup` |
 | 차트 조회 | `chart day`, `chart week`, `chart minute` |
-| 주문 조회 | `orders list` |
-| 주문 실행 | `orders create`, `orders cancel` |
+| 주문 조회 | `orders list`, `orders reserve list` |
+| 주문 실행 | `orders create`, `orders cancel`, `orders reserve create`, `orders reserve modify`, `orders reserve cancel` |
+| 종목정보 조회(ka10100) | `orders reserve create` without `--trading-venue` |
 
 ## Step 4 - Configure Credentials
 
@@ -137,6 +138,12 @@ Private Kiwoom API commands require credentials and may issue or refresh a token
 - `stock orders create credit`
 - `stock orders cancel cash`
 - `stock orders cancel credit`
+- `stock orders reserve create cash`
+- `stock orders reserve create credit`
+- `stock orders reserve list`
+- `stock orders reserve modify price`
+- `stock orders reserve modify end-date`
+- `stock orders reserve cancel`
 - `stock chart day`
 - `stock chart week`
 - `stock chart minute`

@@ -618,7 +618,57 @@ PY
 설정된 계좌에 미체결 주문이 없으면 `count`가 `0`일 수 있습니다. 이는 정상적인
 live state이며 실패가 아닙니다.
 
-기본적으로 live create/cancel smoke 검증은 실행하지 마세요. 해당 명령은 실제
+예약주문 조회도 같은 방식으로 스키마만 확인합니다. 가이드 예시와 실제 서버 동작이 다를 수
+있으므로(`base_dt` 1517 사례) 예약 조회 요청을 바꾼 뒤에는 이 읽기 전용 smoke를 한 번 실행하세요.
+
+```sh
+set -euo pipefail
+umask 077
+out="$(mktemp -t stock-orders-reserve-list.XXXXXX.json)"
+export out
+trap 'rm -f "$out"' EXIT
+./bin/stock orders reserve list > "$out"
+python3 - <<'PY'
+import json
+import os
+
+expected = {
+    "registered_date",
+    "registered_seq",
+    "reserve_registered_date",
+    "order_date",
+    "reserve_type",
+    "side",
+    "order_type",
+    "funding_type",
+    "credit_type",
+    "loan_date",
+    "stock_code",
+    "stock_name",
+    "ordered_quantity",
+    "ordered_price",
+    "order_quantity",
+    "order_price",
+    "filled_quantity",
+    "start_date",
+    "end_date",
+    "trading_venue",
+    "status_message",
+}
+
+data = json.load(open(os.environ["out"]))
+assert isinstance(data, list)
+assert all(set(row) == expected for row in data)
+assert all(isinstance(row["registered_seq"], str) for row in data)
+assert all(not row["stock_code"].startswith("A") for row in data)
+assert all(row["trading_venue"] in {"KRX", "NXT"} for row in data)
+print({"count": len(data), "venues": sorted({row["trading_venue"] for row in data})})
+PY
+```
+
+예약주문이 없으면 `count`가 `0`입니다(Kiwoom `571396`을 빈 목록으로 처리).
+
+기본적으로 live create/cancel smoke 검증과 예약 등록/정정/취소 smoke는 실행하지 마세요. 해당 명령은 실제
 주문을 넣거나 취소할 수 있습니다. Live-order smoke를 부작용까지 명확히 인지하고
 명시적으로 요청받은 경우가 아니라면 unit test와 local validation-only CLI check를
 선호하세요.

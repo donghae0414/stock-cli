@@ -135,14 +135,17 @@ For read-only portfolio or market analysis:
 2. Run the smallest command that answers the question.
 3. Parse JSON output; summarize user-facing meaning without exposing secrets.
 
-For live buy, sell, or cancel workflows:
+For live buy, sell, cancel, or reserve order workflows:
 
 1. Load `references/orders.md`.
-2. Use read-only commands first when helpful, such as holdings, open orders, chart, or tick-size
-   checks.
+2. Use read-only commands first when helpful, such as holdings, open orders, reserve orders
+   (`stock orders reserve list`), chart, or tick-size checks. Build reserve modify or cancel commands
+   from `reserve list` rows.
 3. Prepare the exact live command.
 4. Apply the mandatory confirmation protocol above.
-5. After confirmed execution, summarize the normalized JSON result and any returned order id.
+5. After confirmed execution, summarize the normalized JSON result and any returned order id or
+   reserve `registered_date`/`registered_seq`. For reserve orders, say the reservation is registered
+   but not yet sent, and suggest `stock orders reserve list` after the send time.
 
 ## First-Time Order Checklist
 

@@ -4,13 +4,13 @@
 
 ## Agent Skill
 
-Agent Skill 원본은 [kiwoom-domestic-stock](https://github.com/donghae0414/stock-cli/tree/main/.agents/skills/kiwoom-domestic-stock)에서 확인할 수 있습니다. 종목명·종목코드 조회, 보유종목 및 미체결 주문 조회, 차트 조회, 호가 단위 계산, 현금/신용 주문 준비 및 실행 흐름을 지원합니다.
+Agent Skill 원본은 [kiwoom-domestic-stock](https://github.com/donghae0414/stock-cli/tree/main/.agents/skills/kiwoom-domestic-stock)에서 확인할 수 있습니다. 종목명·종목코드 조회, 보유종목 및 미체결 주문 조회, 차트 조회, 호가 단위 계산, 현금/신용 주문과 예약주문 준비 및 실행 흐름을 지원합니다.
 
 사용 전 `stock` CLI를 설치하고 `stock --version`, `stock --help`로 동작을 확인해야 합니다. npm은 CLI만 설치하며 Agent Skill을 설치하거나 로드하는 별도 Agent 플랫폼 명령은 이 저장소에서 정의하지 않습니다.
 
 종목명 조회는 정확히 하나의 `exact` 후보일 때만 자동으로 진행합니다. `single_partial` 또는 `ambiguous` 결과는 후보를 보여주고 선택을 요청하며, `not_found`나 오류에서는 중단합니다.
 
-주문 생성·취소 명령은 CLI에서 Kiwoom 요청을 즉시 전송합니다. CLI 바이너리 자체에는 dry-run이나 내장 확인 프롬프트, 잔고·보유종목·담보·호가·가격 제한 검사가 없습니다. Agent Skill의 실주문 확인 절차에서는 최종 명령과 위험 요약을 먼저 보여준 뒤, 새 메시지가 대소문자를 구분하지 않는 단일 토큰 `CONFIRM` 또는 정확히 `확인`일 때만 실행합니다.
+주문 생성·취소와 예약주문 등록·정정·취소 명령은 CLI에서 Kiwoom 요청을 즉시 전송합니다. CLI 바이너리 자체에는 dry-run이나 내장 확인 프롬프트, 잔고·보유종목·담보·호가·가격 제한 검사가 없습니다. Agent Skill의 실주문 확인 절차에서는 최종 명령과 위험 요약을 먼저 보여준 뒤, 새 메시지가 대소문자를 구분하지 않는 단일 토큰 `CONFIRM` 또는 정확히 `확인`일 때만 실행합니다.
 
 CLI는 장기 credential을 `~/.stock/config`에 저장하고, 발급된 access token을 `~/.stock/token.json`에 별도로 cache합니다. Agent는 이 값들을 출력·요약하지 않으며 문서·로그·commit에 기록하지 않습니다. 설정 확인에는 마스킹된 출력만 사용합니다.
 
@@ -106,7 +106,7 @@ Top-level command groups:
 | `codes` | Resolve Korean stock names to six-digit stock codes. |
 | `market` | Run local market-rule helpers. |
 | `chart` | Read normalized Kiwoom chart candles. |
-| `orders` | Read, create, and cancel Kiwoom orders. |
+| `orders` | Read, create, and cancel Kiwoom orders, and register, list, modify, and cancel reserve orders. |
 
 ### Config Commands
 
