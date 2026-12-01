@@ -11,7 +11,7 @@ description: >
   investing discussion, overseas/US stocks, crypto, or stock-cli repository development unless the
   request is to operate the CLI itself.
 metadata:
-  version: v0.1.0
+  version: v0.2.0
   author: stock-cli
 license: MIT
 ---
